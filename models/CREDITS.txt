@@ -1,0 +1,5 @@
+BlurBall — Thomas Gossard, Filip Radovic, Andreas Ziegler and Andreas Zell (University of Tübingen).
+https://github.com/cogsys-tuebingen/blurball
+https://cogsys-tuebingen.github.io/blurball/
+The distributed ONNX graph exports the 3-frame location heatmaps at 384 x 216. Model checkpoint blurball_best.pt, SHA-256 3545206c7155194ea654899d33579c88c9fd8e82c632cbdbae3b0c0ec3f2985f, distributed by TTcut. Export used the TTcut BlurBall architecture. HRNet portions copyright Microsoft. See LICENSE-BlurBall.txt.
+ONNX Runtime Web 1.20.1 © Microsoft Corporation, MIT.
