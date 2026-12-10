@@ -6,4 +6,4 @@ The editor can reuse a previous vision scan when you reopen the same footage in 
 
 ## Sample footage
 
-[Download the sample match](./sample.mp4). This 55-second excerpt was trimmed and resized from [the 2015 Ravne women’s league final](https://commons.wikimedia.org/wiki/File:2_tekma_finale_dr%C5%BEavne_%C5%BEenske_lige_v_namiznem_tenisu_Ravne_2015.webm) by Televizija Uršlja, licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The editor includes credits for the model and bundled software.
+[Download the sample match](./sample.mp4). This 31-second 1080p excerpt (14:59–15:30) was trimmed and transcoded from [the 2015 Ravne women’s league final](https://commons.wikimedia.org/wiki/File:2_tekma_finale_dr%C5%BEavne_%C5%BEenske_lige_v_namiznem_tenisu_Ravne_2015.webm) by Televizija Uršlja, licensed under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The editor includes credits for the model and bundled software.
