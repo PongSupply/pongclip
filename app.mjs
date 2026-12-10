@@ -1,7 +1,9 @@
+import {createReelPlayer} from './reel-player.mjs';
 import {pointRanges} from './point-phases.mjs?v=2';
 import {flightArea,fullCourt} from './vision.mjs';
 const $=id=>document.getElementById(id), player=$('video'), picker=$('picker');
 let file, duration=0, ranges=[], worker, previewEnd=null, objectURL, resultURL, loadId=0;
+const reel=createReelPlayer(player,$('playReel'),$('fullVideo'),$('playbackNote'),()=>{previewEnd=null;});
 let cachedScan=null, reviewed=false;
 let livePreview=null;
 const displayedRanges=()=>livePreview?.ranges||ranges;
@@ -45,6 +47,7 @@ function stats(){
   $('scan').textContent=reviewed||hasRallies?'Find rallies again':'Find rallies';
   $('scan').classList.toggle('primary',!hasRallies);
   $('exportPanel').hidden=!hasRallies||!!livePreview;
+  reel.update(kept,activeRequest?.job==='analyze');
   renderGaps(kept);
   $('export').disabled=!seconds||!!worker;
   $('track').replaceChildren(...kept.map(r=>{
@@ -67,7 +70,7 @@ function renderGaps(kept){
     const row=document.createElement('div');row.className='gapRow';
     const label=document.createElement('span');label.textContent=clock(g.start)+' – '+clock(g.end);
     const play=document.createElement('button');play.textContent='Preview';play.setAttribute('aria-label','Preview skipped footage at '+clock(g.start));
-    play.onclick=()=>{previewEnd=g.end;player.currentTime=g.start;player.play().catch(e=>status(e.message));};
+    play.onclick=()=>{reel.leave();previewEnd=g.end;player.currentTime=g.start;player.play().catch(e=>status(e.message));};
     const keep=document.createElement('button');keep.textContent='Keep';keep.setAttribute('aria-label','Keep skipped footage at '+clock(g.start));
     keep.onclick=()=>{ranges.push({...g});ranges=merged();invalidate();draw();status('Added the skipped footage back to the reel.');};
     row.append(label,play,keep);return row;
@@ -79,16 +82,16 @@ function showPreset(){
     : 'Re-encodes the selected times. Resolution and frame rate are capped at the preset.';
 }
 $('preset').onchange=()=>{invalidate();showPreset();};showPreset();
-function setBusy(value){
+function setBusy(value,redraw=true){
   $('localProcessing').classList.toggle('is-processing',value);
   for(const id of ['preset','areaMode','test','method','speed','scan','mode','before','after','add','replace','sample']) $(id).disabled=value;
-  $('rows').inert=value && activeRequest?.job!=='analyze';$('gapRows').inert=value;$('cancel').hidden=!value;$('progress').hidden=!value;$('progress').value=0;draw();
+  $('rows').inert=value && activeRequest?.job!=='analyze';$('gapRows').inert=value;$('cancel').hidden=!value;$('progress').hidden=!value;$('progress').value=0;if(redraw)draw();
 }
 function draw(){
   $('rows').replaceChildren(...displayedRanges().map((r,i)=>{
     const row=document.createElement('div');row.className='row';
     const play=document.createElement('button');play.className='play';play.textContent='▶ Rally '+(i+1);play.setAttribute('aria-label','Play range '+(i+1));
-    play.onclick=()=>{previewEnd=r.end;player.currentTime=r.start;player.play().catch(e=>status(e.message));};row.append(play);
+    play.onclick=()=>{reel.leave();previewEnd=r.end;player.currentTime=r.start;player.play().catch(e=>status(e.message));};row.append(play);
     const times=document.createElement('span');times.className='range-time';
     function showTimes(){times.textContent=clock(r.start)+' – '+clock(r.end);}
     showTimes();row.append(times);
@@ -108,7 +111,7 @@ function draw(){
     const remove=document.createElement('button');remove.className='fine remove';remove.disabled=!!worker||!!suspendedRequest;remove.textContent='×';remove.setAttribute('aria-label','Remove range '+(i+1));remove.onclick=()=>{ranges.splice(i,1);invalidate();draw();};row.append(remove);return row;
   }));stats();
 }
-function stop(){worker?.terminate();worker=null;activeRequest=null;suspendedRequest=null;livePreview=null;setBusy(false);}
+function stop(redraw=true){worker?.terminate();worker=null;activeRequest=null;suspendedRequest=null;livePreview=null;setBusy(false,redraw);}
 function updateVisibility(){
   const visible=document.visibilityState==='visible';
   if(!visible && activeRequest && !(activeRequest.job==='analyze' && activeRequest.method==='vision')){
@@ -138,7 +141,7 @@ function applyTrack(scan,mode,padding,message){
 function run(job){
   if(!file||worker)return;
   if(job!=='test')invalidate();
-  if(job!=='analyze'){previewEnd=null;player.pause();}status(job==='locate'?'Looking for the table nearest the center…':job==='test'?'Checking ball sightings at the playhead…':job==='analyze'?($('method').value==='vision'?'Following moving ball candidates inside the selected area…':'Listening for paddle and ball impacts…'):'Exporting with the selected quality…');
+  if(job!=='analyze'){reel.leave();previewEnd=null;player.pause();}status(job==='locate'?'Looking for the table nearest the center…':job==='test'?'Checking ball sightings at the playhead…':job==='analyze'?($('method').value==='vision'?'Following moving ball candidates inside the selected area…':'Listening for paddle and ball impacts…'):'Exporting with the selected quality…');
   const mode=$('mode').value, speed=$('speed').value;
   const padding={before:Number($('before').value),after:Number($('after').value)};
   const table=$('areaMode').value==='auto'?detectedArea?.table:null;
@@ -165,7 +168,7 @@ function startWorker(request,key=JSON.stringify([request.court,request.table,req
     }
     if(data.type==='notice'){status(data.message);return;}
     if(data.type==='progress'){$('progress').value=data.fraction;return;}
-    stop();
+    stop(data.type!=='cuts');
     if(data.type==='error'){if(job==='locate'){showArea();status('Using the full frame. Choose Find rallies to continue.');}else status(data.message);return;}
     if(data.type==='area'){
       detectedArea=data.table?{table:data.table,court:flightArea(data.table,data.width,data.height)}:null;
@@ -198,7 +201,7 @@ function startWorker(request,key=JSON.stringify([request.court,request.table,req
 }
 function load(f){
   if(!f)return;
-  ++loadId;cachedScan=null;reviewed=false;$('gapPanel').open=false;stop();detectedArea=null;$('areaMode').value='auto';court={...fullCourt};testTrack=null;ballPoints=[];showArea();paintBall();invalidate();file=f;ranges=[];duration=0;previewEnd=null;
+  ++loadId;reel.leave();cachedScan=null;reviewed=false;$('gapPanel').open=false;stop();detectedArea=null;$('areaMode').value='auto';court={...fullCourt};testTrack=null;ballPoints=[];showArea();paintBall();invalidate();file=f;ranges=[];duration=0;previewEnd=null;
   if(objectURL)URL.revokeObjectURL(objectURL);
   objectURL=URL.createObjectURL(file);player.src=objectURL;
   $('filename').textContent=f.name;$('empty').hidden=true;$('workspace').hidden=false;
@@ -236,7 +239,7 @@ function paintBall(time=player.currentTime){
   if(!dot.hidden){dot.style.left=p.x*100+'%';dot.style.top=p.y*100+'%';}
 }
 if(player.requestVideoFrameCallback){
-  const onFrame=(_,frame)=>{paintBall(frame.mediaTime);player.requestVideoFrameCallback(onFrame);};player.requestVideoFrameCallback(onFrame);
+  const onFrame=(_,frame)=>{reel.advance();paintBall(frame.mediaTime);player.requestVideoFrameCallback(onFrame);};player.requestVideoFrameCallback(onFrame);
 }
 $('overlay').onchange=()=>paintBall();
 function outline(id,rect){
