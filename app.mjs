@@ -3,6 +3,8 @@ import {flightArea,fullCourt} from './vision.mjs';
 const $=id=>document.getElementById(id), player=$('video'), picker=$('picker');
 let file, duration=0, ranges=[], worker, previewEnd=null, objectURL, resultURL, loadId=0;
 let cachedScan=null, reviewed=false;
+let livePreview=null;
+const displayedRanges=()=>livePreview?.ranges||ranges;
 let activeRequest=null, suspendedRequest=null;
 let detectedArea=null, testTrack=null;
 let court={...fullCourt}, ballPoints=[];
@@ -18,7 +20,7 @@ $('detailsView').addEventListener('toggle',()=>{
 function invalidate(){if(resultURL) URL.revokeObjectURL(resultURL); resultURL=null; $('download').hidden=true; $('exportResult').textContent=''; }
 function merged(){
   const output=[];
-  for(const r of ranges.map(r=>({...r})).sort((a,b)=>a.start-b.start)){
+  for(const r of displayedRanges().map(r=>({...r})).sort((a,b)=>a.start-b.start)){
     const last=output.at(-1);
     if(last && r.start<=last.end) last.end=Math.max(last.end,r.end);
     else output.push(r);
@@ -32,16 +34,17 @@ function reduction(keptSeconds, sourceSeconds){
 }
 function stats(){
   const kept=merged(), seconds=kept.reduce((n,r)=>n+r.end-r.start,0);
-  const hasRallies=ranges.length>0;
+  const hasRallies=displayedRanges().length>0;
   $('rallyCount').hidden=!hasRallies;
-  $('rallyCount').textContent=ranges.length+(ranges.length===1?' rally':' rallies');
+  const count=displayedRanges().length;
+  $('rallyCount').textContent=count+(count===1?' rally':' rallies');
   const cutSummary=[clock(seconds)+' kept of '+clock(duration),reduction(seconds,duration)].filter(Boolean).join(' · ');
-  $('reelHint').textContent=hasRallies?cutSummary
+  $('reelHint').textContent=livePreview?clock(seconds)+' kept from '+clock(livePreview.scannedTo)+' scanned · '+reduction(seconds,livePreview.scannedTo)+' so far. Preview cuts may change as processing continues.':hasRallies?cutSummary
     :reviewed?cutSummary+'. Review skipped footage or adjust detection in Detailed view.'
     :'Find the rallies in your match to build your reel.';
   $('scan').textContent=reviewed||hasRallies?'Find rallies again':'Find rallies';
   $('scan').classList.toggle('primary',!hasRallies);
-  $('exportPanel').hidden=!hasRallies;
+  $('exportPanel').hidden=!hasRallies||!!livePreview;
   renderGaps(kept);
   $('export').disabled=!seconds||!!worker;
   $('track').replaceChildren(...kept.map(r=>{
@@ -58,7 +61,7 @@ function renderGaps(kept){
   let end=0;
   for(const r of kept){if(r.start-end>.01)gaps.push({start:end,end:r.start});end=r.end;}
   if(duration-end>.01)gaps.push({start:end,end:duration});
-  $('gapPanel').hidden=!reviewed||!gaps.length;
+  $('gapPanel').hidden=!!livePreview||!reviewed||!gaps.length;
   $('gapSummary').textContent='Review skipped footage ('+gaps.length+')';
   $('gapRows').replaceChildren(...gaps.map(g=>{
     const row=document.createElement('div');row.className='gapRow';
@@ -79,10 +82,10 @@ $('preset').onchange=()=>{invalidate();showPreset();};showPreset();
 function setBusy(value){
   $('localProcessing').classList.toggle('is-processing',value);
   for(const id of ['preset','areaMode','test','method','speed','scan','mode','before','after','add','replace','sample']) $(id).disabled=value;
-  $('rows').inert=value;$('gapRows').inert=value;$('cancel').hidden=!value;$('progress').hidden=!value;$('progress').value=0;stats();
+  $('rows').inert=value && activeRequest?.job!=='analyze';$('gapRows').inert=value;$('cancel').hidden=!value;$('progress').hidden=!value;$('progress').value=0;draw();
 }
 function draw(){
-  $('rows').replaceChildren(...ranges.map((r,i)=>{
+  $('rows').replaceChildren(...displayedRanges().map((r,i)=>{
     const row=document.createElement('div');row.className='row';
     const play=document.createElement('button');play.className='play';play.textContent='▶ Rally '+(i+1);play.setAttribute('aria-label','Play range '+(i+1));
     play.onclick=()=>{previewEnd=r.end;player.currentTime=r.start;player.play().catch(e=>status(e.message));};row.append(play);
@@ -99,12 +102,13 @@ function draw(){
       };
       input.oninput=update;
       input.onchange=()=>{if(!update()){input.value=r[k].toFixed(2);status('Start must come before end, within the video duration.');}};
+      input.disabled=!!worker||!!suspendedRequest;
       row.append(input);
     }
-    const remove=document.createElement('button');remove.className='fine remove';remove.textContent='×';remove.setAttribute('aria-label','Remove range '+(i+1));remove.onclick=()=>{ranges.splice(i,1);invalidate();draw();};row.append(remove);return row;
+    const remove=document.createElement('button');remove.className='fine remove';remove.disabled=!!worker||!!suspendedRequest;remove.textContent='×';remove.setAttribute('aria-label','Remove range '+(i+1));remove.onclick=()=>{ranges.splice(i,1);invalidate();draw();};row.append(remove);return row;
   }));stats();
 }
-function stop(){worker?.terminate();worker=null;activeRequest=null;suspendedRequest=null;setBusy(false);}
+function stop(){worker?.terminate();worker=null;activeRequest=null;suspendedRequest=null;livePreview=null;setBusy(false);}
 function updateVisibility(){
   const visible=document.visibilityState==='visible';
   if(!visible && activeRequest && !(activeRequest.job==='analyze' && activeRequest.method==='vision')){
@@ -133,7 +137,8 @@ function applyTrack(scan,mode,padding,message){
 }
 function run(job){
   if(!file||worker)return;
-  if(job!=='test')invalidate();previewEnd=null;player.pause();status(job==='locate'?'Looking for the table nearest the center…':job==='test'?'Checking ball sightings at the playhead…':job==='analyze'?($('method').value==='vision'?'Following moving ball candidates inside the selected area…':'Listening for paddle and ball impacts…'):'Exporting with the selected quality…');
+  if(job!=='test')invalidate();
+  if(job!=='analyze'){previewEnd=null;player.pause();}status(job==='locate'?'Looking for the table nearest the center…':job==='test'?'Checking ball sightings at the playhead…':job==='analyze'?($('method').value==='vision'?'Following moving ball candidates inside the selected area…':'Listening for paddle and ball impacts…'):'Exporting with the selected quality…');
   const mode=$('mode').value, speed=$('speed').value;
   const padding={before:Number($('before').value),after:Number($('after').value)};
   const table=$('areaMode').value==='auto'?detectedArea?.table:null;
@@ -148,12 +153,16 @@ function startWorker(request,key=JSON.stringify([request.court,request.table,req
   const {job,mode,padding}=request;
   const started=performance.now();
   activeRequest=request;
-  try{worker=new Worker('./media-worker.mjs?v=4',{type:'module'});}catch(e){stop();status(e.message);return;}
+  try{worker=new Worker('./media-worker.mjs?v=5',{type:'module'});}catch(e){stop();status(e.message);return;}
   setBusy(true);
   const currentWorker=worker;
   worker.onerror=e=>{if(worker!==currentWorker)return;stop();status('Processing failed. '+(e.message||'Try desktop Chrome or use the CLI.'));};
   worker.onmessage=({data})=>{
     if(worker!==currentWorker)return;
+    if(data.type==='preview'){
+      livePreview={ranges:data.ranges,scannedTo:data.scannedTo};
+      draw();return;
+    }
     if(data.type==='notice'){status(data.message);return;}
     if(data.type==='progress'){$('progress').value=data.fraction;return;}
     stop();

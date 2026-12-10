@@ -53,7 +53,7 @@ async function locateTable(video,origin,duration){
   }
   return {table:stableTable(samples),width:w,height:h};
 }
-async function trackBall(video,origin,duration,{court,table,speed,job,playhead,mode}){
+async function trackBall(video,origin,duration,{court,table,speed,job,playhead,mode,padding}){
   if(!await video.canDecode())throw Error('This browser cannot decode the video for tracking. Use the CLI or try another browser.');
   const w=await video.getDisplayWidth(),h=await video.getDisplayHeight();
   const crop={left:Math.round(court.x*w),top:Math.round(court.y*h),width:Math.max(1,Math.round(court.w*w)),height:Math.max(1,Math.round(court.h*h))};
@@ -98,6 +98,15 @@ async function trackBall(video,origin,duration,{court,table,speed,job,playhead,m
     batches.set(key,{batch,weight});
     cacheWeight+=weight;
   }
+  let lastPreview=0;
+  function preview(scannedTo,points=trackers[mode].points,force=false){
+    if(job!=='analyze' || (!force && performance.now()-lastPreview<2000))return;
+    lastPreview=performance.now();
+    postMessage({
+      type:'preview',scannedTo,
+      ranges:pointRanges(points,scannedTo,padding,table,motion,w/h)
+    });
+  }
   async function scan(start,end,interval,target,report,measureMotion=false){
     const times=[], allTrackers=Object.values(target);
     const minimum=Math.min(...allTrackers.map(tracker=>tracker.threshold));
@@ -135,7 +144,8 @@ async function trackBall(video,origin,duration,{court,table,speed,job,playhead,m
       return {start,end,sightings,sampled};
     }
     const fast=speed==='fast';
-    await scan(0,duration,fast ? .40 : .12,trackers,t=>progress(t/duration*(fast ? .78 : 1)),true);
+    await scan(0,duration,fast ? .40 : .12,trackers,t=>{progress(t/duration*(fast ? .78 : 1));preview(t);},true);
+    preview(duration,trackers[mode].points,true);
     if(fast){
       // Only revisit the serve and exit of a proposed point. Rechecking the
       // interior of long rallies used to account for much of a second scan.
@@ -162,6 +172,9 @@ async function trackBall(video,origin,duration,{court,table,speed,job,playhead,m
         await scan(start,end,.12,fine,t=>progress(.78+.22*(elapsed+t-start)/total));
         for(const key of Object.keys(fine))for(const p of fine[key].points)extra[key].push(p);
         elapsed+=end-start;
+        const points=trackers[mode].points.concat(extra[mode]).sort((a,b)=>a.t-b.t);
+        preview(duration,points.filter((p,i)=>!i||p.t-points[i-1].t>.00001));
+
       }
       for(const key of Object.keys(trackers)){
         const sorted=trackers[key].points.concat(extra[key]).sort((a,b)=>a.t-b.t);
