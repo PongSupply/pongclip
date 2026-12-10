@@ -1,3 +1,4 @@
+import {DecoderLifecycle} from './decoder-lifecycle.mjs';
 import {scanWithCache} from './scan-cache.mjs';
 import {openBallDetector} from './ball-inference.mjs';
 import {WIDTH,HEIGHT,AREA,RallyTracker,collectCandidates,replayCandidates,changedFraction,putFrame,fromCourt} from './vision.mjs?v=3';
@@ -7,6 +8,7 @@ import {sampleTimes,thumbnailSize,tabletopCandidate,stableTable} from './table.m
 import {copyOriginal,blobOutput} from './export.mjs';
 import {pointRanges} from './point-phases.mjs?v=2';
 import {playerMasks,playerActivity} from './player-motion.mjs';
+const lifecycle=new DecoderLifecycle(message=>postMessage({type:'notice',message}));
 let lastReport=0;
 function progress(fraction) {
   if (performance.now()-lastReport>140) {
@@ -59,7 +61,6 @@ async function trackBall(video,origin,duration,{court,table,speed,job,playhead,m
   const masks=playerMasks(table,transform,w/h);
   const makeTrackers=()=>Object.fromEntries(['balanced','sensitive','strict'].map(mode=>[mode,new RallyTracker(mode,transform)]));
   const trackers=makeTrackers();
-  const sink=new VideoSampleSink(video);
   const canvas=new OffscreenCanvas(WIDTH,HEIGHT);
   const context=canvas.getContext('2d',{alpha:false});
   const fit={fit:'contain',crop};
@@ -101,7 +102,7 @@ async function trackBall(video,origin,duration,{court,table,speed,job,playhead,m
     const times=[], allTrackers=Object.values(target);
     const minimum=Math.min(...allTrackers.map(tracker=>tracker.threshold));
     let nextStart=start,activeUntil=-1;
-    for await(const frame of sink.samples(origin+start,origin+end)){
+    for await(const frame of lifecycle.samples((start,end)=>new VideoSampleSink(video).samples(start,end),origin+start,origin+end)){
       const t=Math.max(0,frame.timestamp-origin);
       try{
         if(measureMotion && t+.001>=nextMotion)sampleMotion(frame,t);
@@ -224,6 +225,7 @@ async function render(video,audio,ranges,origin,preset) {
   postMessage({type:'file',ext,blob:blob(),duration:total,width,height,fps});
 }
 self.onmessage=async({data})=>{
+  if(data.type==='visibility'){lifecycle.setVisible(data.visible);return;}
   let input;
   try {
     input=new Input({formats:ALL_FORMATS,source:new BlobSource(data.file)});

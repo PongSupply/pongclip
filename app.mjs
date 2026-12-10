@@ -3,6 +3,7 @@ import {flightArea,fullCourt} from './vision.mjs';
 const $=id=>document.getElementById(id), player=$('video'), picker=$('picker');
 let file, duration=0, ranges=[], worker, previewEnd=null, objectURL, resultURL, loadId=0;
 let cachedScan=null, reviewed=false;
+let activeRequest=null, suspendedRequest=null;
 let detectedArea=null, testTrack=null;
 let court={...fullCourt}, ballPoints=[];
 function status(message){
@@ -103,7 +104,22 @@ function draw(){
     const remove=document.createElement('button');remove.className='fine remove';remove.textContent='×';remove.setAttribute('aria-label','Remove range '+(i+1));remove.onclick=()=>{ranges.splice(i,1);invalidate();draw();};row.append(remove);return row;
   }));stats();
 }
-function stop(){worker?.terminate();worker=null;setBusy(false);}
+function stop(){worker?.terminate();worker=null;activeRequest=null;suspendedRequest=null;setBusy(false);}
+function updateVisibility(){
+  const visible=document.visibilityState==='visible';
+  if(!visible && activeRequest && !(activeRequest.job==='analyze' && activeRequest.method==='vision')){
+    suspendedRequest=activeRequest;
+    worker?.terminate();worker=null;
+    status('Paused while PongClip is in the background. Return to continue.');
+  }else if(visible && suspendedRequest){
+    const request=suspendedRequest;suspendedRequest=null;
+    startWorker(request);
+    status(request.job==='export'?'Restarting export after returning to PongClip…':'Resuming processing…');
+  }else worker?.postMessage({type:'visibility',visible});
+}
+document.addEventListener('visibilitychange',updateVisibility);
+window.addEventListener('pageshow',updateVisibility);
+
 function applyTrack(scan,mode,padding,message){
   testTrack=null;duration=scan.duration;
   ballPoints=scan.tracks[mode];
@@ -126,11 +142,18 @@ function run(job){
     applyTrack(cachedScan,mode,padding,'Updated from the previous ball scan.');
     return;
   }
+  startWorker({job,file,court,table,playhead:player.currentTime,method:$('method').value,mode,speed,padding,preset:$('preset').value,ranges:merged()},key);
+}
+function startWorker(request,key=JSON.stringify([request.court,request.table,request.speed])){
+  const {job,mode,padding}=request;
   const started=performance.now();
-  try{worker=new Worker('./media-worker.mjs?v=3',{type:'module'});}catch(e){status(e.message);return;}
+  activeRequest=request;
+  try{worker=new Worker('./media-worker.mjs?v=4',{type:'module'});}catch(e){stop();status(e.message);return;}
   setBusy(true);
-  worker.onerror=e=>{stop();status('Processing failed. '+(e.message||'Try desktop Chrome or use the CLI.'));};
+  const currentWorker=worker;
+  worker.onerror=e=>{if(worker!==currentWorker)return;stop();status('Processing failed. '+(e.message||'Try desktop Chrome or use the CLI.'));};
   worker.onmessage=({data})=>{
+    if(worker!==currentWorker)return;
     if(data.type==='notice'){status(data.message);return;}
     if(data.type==='progress'){$('progress').value=data.fraction;return;}
     stop();
@@ -161,7 +184,8 @@ function run(job){
       status(($('preset').value==='original'?'Original video and audio copied.':data.width+' × '+data.height+' at '+data.fps.toFixed(2)+' fps.'));
     }
   };
-  worker.postMessage({job,file,court,table,playhead:player.currentTime,method:$('method').value,mode,speed,padding,preset:$('preset').value,ranges:merged()});
+  worker.postMessage({type:'visibility',visible:document.visibilityState==='visible'});
+  worker.postMessage(request);
 }
 function load(f){
   if(!f)return;
