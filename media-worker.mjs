@@ -1,4 +1,6 @@
-import {WIDTH,HEIGHT,AREA,RallyTracker,observeBatch,changedFraction,putFrame,fromCourt} from './vision.mjs';
+import {scanWithCache} from './scan-cache.mjs';
+import {openBallDetector} from './ball-inference.mjs';
+import {WIDTH,HEIGHT,AREA,RallyTracker,collectCandidates,replayCandidates,changedFraction,putFrame,fromCourt} from './vision.mjs?v=3';
 import {Input, BlobSource, ALL_FORMATS, AudioSampleSink, AudioSampleSource, VideoSampleSink, CanvasSink, CanvasSource, Mp4OutputFormat, WebMOutputFormat, canEncodeVideo, canEncodeAudio} from './vendor/media.mjs';
 import {ImpactEnvelope, detect} from './detector.mjs';
 import {sampleTimes,thumbnailSize,tabletopCandidate,stableTable} from './table.mjs';
@@ -61,21 +63,9 @@ async function trackBall(video,origin,duration,{court,table,speed,job,playhead,m
   const canvas=new OffscreenCanvas(WIDTH,HEIGHT);
   const context=canvas.getContext('2d',{alpha:false});
   const fit={fit:'contain',crop};
-  const base=new URL('./vendor/',self.location.href).href;
-  const model=new URL('./models/blurball.onnx',self.location.href).href;
-  async function start(gpu){
-    const ort=gpu?await import('./vendor/ort.webgpu.min.mjs'):await import('./vendor/ort.wasm.min.mjs');
-    ort.env.wasm.numThreads=self.crossOriginIsolated?Math.min(4,self.navigator.hardwareConcurrency||1):1;ort.env.wasm.wasmPaths=base;
-    const session=await ort.InferenceSession.create(model,{executionProviders:gpu?['webgpu','wasm']:['wasm']});
-    return {ort,session};
-  }
-  let engine;
-  postMessage({type:'notice',message:'Loading the ball detector on this device…'});
-  if(self.navigator.gpu){try{engine=await start(true);}catch{/* Some browsers expose an unusable GPU adapter. */}}
-  engine??=await start(false);
-  postMessage({type:'notice',message:'Tracking the ball on the selected court…'});
   const tensor=new Float32Array(9*AREA);
-  const input=new engine.ort.Tensor('float32',tensor,[1,9,HEIGHT,WIDTH]);
+  const detector=openBallDetector(tensor);
+  postMessage({type:'notice',message:'Tracking the ball on the selected court…'});
   const motion=[];
   const motionCtx=new OffscreenCanvas(32,18).getContext('2d',{alpha:false,willReadFrequently:true});
   let lastThumb,olderThumb,nextMotion=0;
@@ -90,8 +80,26 @@ async function trackBall(video,origin,duration,{court,table,speed,job,playhead,m
     }
     olderThumb=lastThumb;lastThumb=thumb;nextMotion=t+.12;
   }
+  // The fine pass can request exactly the same three frames as the broad pass.
+  // Cache candidates before tracking so each pass still applies its own history.
+  const reuse=speed==='fast' && job==='analyze';
+  const batches=new Map();
+  let cacheWeight=0;
+  const maxWeight=120000; // Includes empty batches; bounded independently of match length.
+  function remember(key,batch){
+    const weight=4+batch.reduce((sum,points)=>sum+points.length,0);
+    if(weight>maxWeight || batches.has(key))return;
+    while(cacheWeight+weight>maxWeight){
+      const first=batches.keys().next().value;
+      cacheWeight-=batches.get(first).weight;
+      batches.delete(first);
+    }
+    batches.set(key,{batch,weight});
+    cacheWeight+=weight;
+  }
   async function scan(start,end,interval,target,report,measureMotion=false){
     const times=[], allTrackers=Object.values(target);
+    const minimum=Math.min(...allTrackers.map(tracker=>tracker.threshold));
     let nextStart=start,activeUntil=-1;
     for await(const frame of sink.samples(origin+start,origin+end)){
       const t=Math.max(0,frame.timestamp-origin);
@@ -104,9 +112,13 @@ async function trackBall(video,origin,duration,{court,table,speed,job,playhead,m
       const pixels=context.getImageData(0,0,WIDTH,HEIGHT).data;
       putFrame(pixels,4,tensor,times.length);times.push(t);
       if(times.length<3)continue;
-      const result=await engine.session.run({frames:input});
-      observeBatch(allTrackers,result.heatmaps.data,times,transform);
-      result.heatmaps.dispose();
+      const key=reuse ? times.join(',') : null;
+      let candidates=reuse && !measureMotion ? batches.get(key)?.batch : null;
+      if(!candidates){
+        candidates=collectCandidates(await detector.run(),times.length,transform,minimum);
+        if(reuse && measureMotion)remember(key,candidates);
+      }
+      replayCandidates(allTrackers,candidates,times);
       const lastPoint=target.balanced?.points.at(-1);
       if(lastPoint && t-lastPoint.t<.11)activeUntil=t+.70;
       nextStart=times[0]+(interval>.2 && t<activeUntil ? .24 : interval);times.length=0;report(t);
@@ -155,7 +167,7 @@ async function trackBall(video,origin,duration,{court,table,speed,job,playhead,m
         trackers[key].points=sorted.filter((p,i)=>!i||p.t-sorted[i-1].t>.00001);
       }
     }
-  }finally{input.dispose();await engine.session.release();}
+  }finally{await detector.close();}
   const tracks={};
   for(const [mode,tracker] of Object.entries(trackers)){
     tracks[mode]=tracker.points.map(({x,y,t})=>({x,y,t}));
@@ -224,7 +236,7 @@ self.onmessage=async({data})=>{
     } else if(data.job==='test'){
       postMessage({type:'test',...await trackBall(video,origin,duration,data)});
     } else if(data.job==='analyze') {
-      const result=data.method==='sound' ? {ranges:await analyze(audio,duration,origin,data.mode,data.padding),points:[]} : await trackBall(video,origin,duration,data);
+      const result=data.method==='sound' ? {ranges:await analyze(audio,duration,origin,data.mode,data.padding),points:[]} : await scanWithCache(data.file,data,()=>trackBall(video,origin,duration,data));
       postMessage({type:'cuts',duration,...result});
     } else await render(video,audio,data.ranges,origin,data.preset);
   } catch(e){postMessage({type:'error',message:e.message||String(e)});}

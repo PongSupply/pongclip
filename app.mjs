@@ -127,7 +127,7 @@ function run(job){
     return;
   }
   const started=performance.now();
-  try{worker=new Worker('./media-worker.mjs?v=2',{type:'module'});}catch(e){status(e.message);return;}
+  try{worker=new Worker('./media-worker.mjs?v=3',{type:'module'});}catch(e){status(e.message);return;}
   setBusy(true);
   worker.onerror=e=>{stop();status('Processing failed. '+(e.message||'Try desktop Chrome or use the CLI.'));};
   worker.onmessage=({data})=>{
@@ -147,7 +147,8 @@ function run(job){
     }
     if(data.type==='cuts' && data.tracks){
       cachedScan={key,tracks:data.tracks,motion:data.motion||[],duration:data.duration};
-      applyTrack(cachedScan,mode,padding,'Ball scan finished in '+((performance.now()-started)/1000).toFixed(1)+' s.');
+      const elapsed=((performance.now()-started)/1000).toFixed(1);
+      applyTrack(cachedScan,mode,padding,data.restored?'Previous ball scan restored from this device in '+elapsed+' s.':'Ball scan finished in '+elapsed+' s.');
       return;
     }
     if(data.type==='cuts'){reviewed=true;duration=data.duration;ranges=data.ranges;ballPoints=data.points||[];draw();paintBall();

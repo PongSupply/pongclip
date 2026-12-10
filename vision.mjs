@@ -55,7 +55,12 @@ export class RallyTracker{
 
 export function observeBatch(trackers,heatmaps,times,transform){
   const minimum=Math.min(...trackers.map(tracker=>tracker.threshold));
-  for(let frame=0;frame<times.length;frame++){
+  replayCandidates(trackers, collectCandidates(heatmaps,times.length,transform,minimum), times);
+}
+
+export function collectCandidates(heatmaps,frameCount,transform,minimum){
+  const batch=[];
+  for(let frame=0;frame<frameCount;frame++){
     const candidates=[], offset=frame*AREA;
     for(let i=0;i<AREA;i++){
       const confidence=heatmaps[offset+i];
@@ -63,7 +68,14 @@ export function observeBatch(trackers,heatmaps,times,transform){
       const point=transform((i%WIDTH+.5)/WIDTH,(Math.floor(i/WIDTH)+.5)/HEIGHT);
       if(point)candidates.push({...point,confidence});
     }
-    for(const tracker of trackers)tracker.observeCandidates(candidates,times[frame]);
+    batch.push(candidates);
+  }
+  return batch;
+}
+
+export function replayCandidates(trackers,batch,times){
+  for(let frame=0;frame<times.length;frame++){
+    for(const tracker of trackers)tracker.observeCandidates(batch[frame],times[frame]);
   }
 }
 
