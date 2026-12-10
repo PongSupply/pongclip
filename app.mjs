@@ -152,11 +152,17 @@ function run(job){
   }
   startWorker({job,file,court,table,playhead:player.currentTime,method:$('method').value,mode,speed,padding,preset:$('preset').value,ranges:merged()},key);
 }
+// Blob workers inherit this page's CSP. Normal URL workers would need
+// response headers that GitHub Pages cannot set per resource.
+const mediaModule = new URL('./media-worker.mjs?v=security1', import.meta.url);
+const workerBootstrap = URL.createObjectURL(new Blob(
+  ['import ' + JSON.stringify(mediaModule.href) + ';'], {type:'text/javascript'}
+));
 function startWorker(request,key=JSON.stringify([request.court,request.table,request.speed])){
   const {job,mode,padding}=request;
   const started=performance.now();
   activeRequest=request;
-  try{worker=new Worker('./media-worker.mjs?v=5',{type:'module'});}catch(e){stop();status(e.message);return;}
+  try{worker=new Worker(workerBootstrap,{type:'module'});}catch(e){stop();status(e.message);return;}
   setBusy(true);
   const currentWorker=worker;
   worker.onerror=e=>{if(worker!==currentWorker)return;stop();status('Processing failed. '+(e.message||'Try desktop Chrome or use the CLI.'));};

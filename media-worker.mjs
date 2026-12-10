@@ -3,7 +3,7 @@ import {scanWithCache} from './scan-cache.mjs';
 import {openBallDetector} from './ball-inference.mjs';
 import {WIDTH,HEIGHT,AREA,RallyTracker,collectCandidates,replayCandidates,changedFraction,putFrame,fromCourt} from './vision.mjs?v=3';
 import {Input, BlobSource, ALL_FORMATS, AudioSampleSink, AudioSampleSource, VideoSampleSink, CanvasSink, CanvasSource, Mp4OutputFormat, WebMOutputFormat, canEncodeVideo, canEncodeAudio} from './vendor/media.mjs';
-import {ImpactEnvelope, detect} from './detector.mjs';
+import {ImpactEnvelope, detect} from './detector.mjs?v=security1';
 import {sampleTimes,thumbnailSize,tabletopCandidate,stableTable} from './table.mjs';
 import {copyOriginal,blobOutput} from './export.mjs';
 import {pointRanges} from './point-phases.mjs?v=2';
@@ -17,7 +17,7 @@ function progress(fraction) {
 }
 async function analyze(track,duration,origin,mode,padding) {
   if (!track || !await track.canDecode()) throw Error('Automatic detection needs a readable audio track. Add ranges manually or use the CLI to decode this file.');
-  const meter=new ImpactEnvelope(await track.getSampleRate());
+  const meter=new ImpactEnvelope(await track.getSampleRate(), duration);
   for await (const s of new AudioSampleSink(track).samples()) {
     try {
       const data=new Float32Array(s.numberOfFrames);
@@ -246,6 +246,7 @@ self.onmessage=async({data})=>{
     if(!video) throw Error('No video track found.');
     const origin=Math.max(0,await input.getFirstTimestamp());
     const duration=(await input.computeDuration())-origin;
+    if(!Number.isFinite(origin)||!Number.isFinite(duration)||duration<=0)throw Error('Invalid media timeline.');
     if(data.job==='locate'){
       postMessage({type:'area',...await locateTable(video,origin,duration)});
     } else if(data.job==='test'){
