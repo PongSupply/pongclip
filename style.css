@@ -10,11 +10,10 @@ button,select,input{font:inherit}button,a,select{touch-action:manipulation}butto
 
 #exportResult:not(:empty){display:block;margin-top:12px;font-size:.9rem;font-weight:650;color:var(--ink)}
 
-.brand,.reel-controls{display:flex;align-items:center;gap:10px}
-.brand{gap:5px}.brand .brand-mark{width:28px;height:28px}
+.reel-controls{display:flex;align-items:center;gap:10px}
 .reel-controls{flex-wrap:wrap;margin-top:12px}
 #playbackNote{color:var(--muted);font-size:.875rem}
-@media(max-width:420px){.brand{gap:4px}.brand .brand-mark{width:24px;height:24px}.brand img:not(.brand-mark){max-width:112px}}
+@media(max-width:420px){.brand img{max-width:112px}}
 
 .footer-credit p{margin:.25rem 0 0;font-size:.8rem}
 .credit-heart{width:1em;height:1em;vertical-align:-.13em}

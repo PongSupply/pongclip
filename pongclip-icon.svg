@@ -1,30 +1,58 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">
-  <title>PongClip — open scissors cutting a two-frame strip</title>
-  <defs>
-    <mask id="windows">
-      <path fill="white" d="M0 0h80v80H0z"/>
-      <g fill="black" transform="skewX(-7)">
-        <rect x="32.2" y="24" width="14" height="14" rx="2.6"/>
-        <rect x="61.4" y="28" width="14" height="14" rx="2.6"/>
-        <g stroke="black" stroke-width="2.1" stroke-linecap="round">
-          <path d="M34.4 21h4m3 0h3M63.7 25h3.6m3.5 0h3M63.3 45h4m3 0h3"/>
-        </g>
-      </g>
-    </mask>
-    <mask id="pivot"><path fill="white" d="M0 0h80v80H0z"/><circle cx="25.1" cy="39.5" r="1.8"/></mask>
-  </defs>
-  <g fill="#0878F9" mask="url(#windows)">
-    <path d="M29 17.5h23.1q1.4 0 .6 1.2L37.2 41.8q-1.1 1.5-3.1 1.5h-9.5q-3.1 0-2.6-3l2.4-18.9q.5-3.9 4.6-3.9Z"/>
-    <path d="M58.8 21.6h17q2.9 0 2.5 3l-2.5 19.5q-.5 4.1-4.6 4.1H43.1q-1.4 0-.6-1.3l13.8-23.6q.9-1.7 2.5-1.7Z"/>
-  </g>
-  <g fill="#3D3D3D" mask="url(#pivot)">
-    <!-- Separate curved blades cross at a single hinge. -->
-    <path d="m12.4 41.7 10.8-5.3 27.3-15.2q1.1-.6.8.6c-1.1 4.4-3.7 7.5-8.1 10.1L26.3 42l-11.9 5.9Z"/>
-    <path d="m14.5 29.5 11.4 7.3 25.4 6.1q1.3.3.6 1.1c-2.5 2.6-6 3.3-10 2.5l-18-4.1-12.2-7.8Z"/>
-    <circle cx="25.1" cy="39.5" r="4.2"/>
-    <g fill="none" stroke="#3D3D3D" stroke-width="4.6">
-      <ellipse cx="12" cy="26.4" rx="9.1" ry="7.6" transform="rotate(12 12 26.4)"/>
-      <ellipse cx="11.7" cy="50.3" rx="9.1" ry="7.6" transform="rotate(-15 11.7 50.3)"/>
-    </g>
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="336.5 -84 1077 1077" role="img" aria-labelledby="title desc">
+  <title id="title">PongSupply small PS logo faithful vector redraw</title>
+  <desc id="desc">Clean manually reconstructed Bézier outlines based on the supplied PongSupply small logo. Gray #3D3D3D and blue #0878F9.</desc>
+  <metadata>
+    PongSupply brand colors: gray HEX #3D3D3D, RGB 61 61 61, CMYK 0 0 0 76; blue HEX #0878F9, RGB 8 120 249, CMYK 97 52 0 2.
+  </metadata>
+  <g fill-rule="evenodd">
+    <path id="P" fill="#3D3D3D" d="
+      M460 262.6
+      H810
+      C866 262.6 905 294 895 350
+      L874.2 442
+      C863 491 822 520.3 763 520.3
+      H517
+      L487.3 643
+      C486.5 646.5 484 648 480 648
+      H369
+      C366.5 648 365.3 646 366 642
+      L456.7 266
+      C457.2 263.8 458.3 262.8 460 262.6
+      Z
+      M559 354
+      C556 354 553.2 355.5 552.4 358
+      L535.6 429
+      C535 431.8 536 433 539 433
+      H733
+      C752 433 765.5 424.5 769.5 410
+      L777.6 377
+      C780.8 363.5 773.5 354 759 354
+      Z"/>
+    <path id="S" fill="#0878F9" d="
+      M1054 260
+      H1380
+      C1383.8 260 1385.5 262.5 1384.7 266
+      L1362.4 352
+      C1361.5 355.5 1359 357.7 1357 357.7
+      H1063
+      C1046 357.7 1034.6 367.5 1031 384
+      C1027.7 398.5 1034.3 407 1047 407
+      H1255
+      C1317 407 1355.5 440 1344.3 493
+      L1330.3 552
+      C1315 614 1273 648.7 1210 648.7
+      H521
+      C516.7 648.7 514 646.5 514.8 642
+      L536 554
+      C536.8 550.5 539.2 548.2 543 548.2
+      H1187
+      C1205 548.2 1217.5 539.2 1221.4 520
+      C1224.5 505.5 1217 497.9 1202 497.9
+      H996
+      C930 497.9 898.8 468 908.7 420
+      L920.6 364
+      C934.8 301 982.5 260 1054 260
+      Z"/>
   </g>
 </svg>
