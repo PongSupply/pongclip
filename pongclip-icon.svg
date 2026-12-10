@@ -1,11 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <title>PongClip — scissors cutting a straight filmstrip</title>
-  <path fill="#0878F9" fill-rule="evenodd" d="M6 5h52q4 0 4 4v25q0 4-4 4H6q-4 0-4-4V9q0-4 4-4Zm1 9v15h23V14Zm27 0v15h23V14ZM9 8v3h7V8Zm19.5 0v3h7V8ZM48 8v3h7V8ZM9 32v3h7v-3Zm39 0v3h7v-3Z"/>
-  <g fill="#3D3D3D">
-    <path d="m26 28 8.3 12.3 6.8 8.3-4.4 3.4-6.2-9.1C27.3 38.2 26 32.8 26 28Z"/>
-    <path d="m38 28-8.3 12.3-6.8 8.3 4.4 3.4 6.2-9.1C36.7 38.2 38 32.8 38 28Z"/>
-    <g fill="none" stroke="#3D3D3D" stroke-width="4.3">
-      <circle cx="24" cy="52.3" r="5.8"/><circle cx="40" cy="52.3" r="5.8"/>
+  <title>PongClip — scissors snipping a filmstrip</title>
+  <defs>
+    <path id="arm" d="M12 3C17 7 25 17 34.3 30.8l10.8 13.8-4.6 3.2L29.5 33C22.6 23.4 15 11 12 3Z"/>
+    <mask id="pivot"><path fill="#fff" d="M0 0h64v64H0z"/><circle cx="32" cy="31.9" r="1.65"/></mask>
+  </defs>
+  <g fill="#0878F9" fill-rule="evenodd">
+    <path d="M5 15h10.2l12 17H5Zm3 4v9h13.3L15 19Zm0-2.7v1.6h3.8v-1.6Zm0 12.8v1.6h3.8v-1.6Z"/>
+    <path d="M22 13h37v17H34Zm6.8 4 6.5 9H56v-9Zm4.8-2.8v1.7h4v-1.7Zm16.8 0v1.7h4v-1.7Zm0 13.1V29h4v-1.7Z"/>
+  </g>
+  <g fill="#3D3D3D" mask="url(#pivot)">
+    <use href="#arm"/><use href="#arm" transform="translate(64 0) scale(-1 1)"/>
+    <g fill="none" stroke="#3D3D3D" stroke-width="4.7">
+      <circle cx="16" cy="50.7" r="8.9"/><circle cx="48" cy="50.7" r="8.9"/>
     </g>
   </g>
 </svg>
