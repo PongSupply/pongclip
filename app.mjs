@@ -156,7 +156,7 @@ function startWorker(request,key=JSON.stringify([request.court,request.table,req
   const {job,mode,padding}=request;
   const started=performance.now();
   activeRequest=request;
-  try{worker=new Worker('./media-worker.mjs?v=5',{type:'module'});}catch(e){stop();status(e.message);return;}
+  try{worker=new Worker(new URL('./media-worker.mjs?v=security2', import.meta.url),{type:'module'});}catch(e){stop();status(e.message);return;}
   setBusy(true);
   const currentWorker=worker;
   worker.onerror=e=>{if(worker!==currentWorker)return;stop();status('Processing failed. '+(e.message||'Try desktop Chrome or use the CLI.'));};

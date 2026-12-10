@@ -1,0 +1,20 @@
+name: Smoke tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - run: node tests/audio-levels.mjs
+      - run: npm ci --prefix .github/smoke --ignore-scripts --no-audit
+      - name: Scan and export the sample match
+        run: |
+          python3 -m http.server 8876 --bind 127.0.0.1 >/tmp/pongclip-http.log 2>&1 &
+          trap 'kill $!' EXIT
+          curl --silent --fail --retry 10 --retry-connrefused http://127.0.0.1:8876/ -o /dev/null
+          node .github/smoke/browser.mjs
