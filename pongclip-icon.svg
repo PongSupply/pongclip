@@ -1,20 +1,30 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-1 -1 66 66">
-  <title>PongClip — scissors cutting between two film frames</title>
-  <!-- The slant and clipped corners follow the PongSupply wordmark. -->
-  <g transform="matrix(.96 0 -.15 1 5.7 0)">
-    <g fill="#0878F9" fill-rule="evenodd">
-      <path d="M4 7h23l2 2v19L3 32V9Zm6 4v15h14V11Zm-4 2v4h2v-4Zm0 8v4h2v-4Z"/>
-      <path d="m3 35 26-4v24l-2 2H4l-1-1Zm7 3v15h14V38Zm-4 2v4h2v-4Zm0 8v4h2v-4Z"/>
-    </g>
-    <defs>
-      <path id="handle" fill-rule="evenodd" d="M47 9h11l4 4v10l-4 5H47l-5-4V14Zm2.1 4.5-2.6 2.6v5.7l2.3 1.7h7.3l1.5-2v-6.6l-1.5-1.4Z"/>
-      <mask id="pin"><path fill="white" d="M0 0h64v64H0z"/><circle cx="38.5" cy="32.1" r="1.7"/></mask>
-    </defs>
-    <g fill="#3D3D3D" mask="url(#pin)">
-      <path d="m9.2 32.9 25.1-5.6 5.9 2.2L48 39l-3.5 3-8.4-8.9Z"/>
-      <path d="m19.9 44.6 15-15.7 10.2-8.1 3.1 3.4-8 10Z"/>
-      <circle cx="38.5" cy="32.1" r="3.7"/>
-      <use href="#handle"/><use href="#handle" transform="translate(0 27)"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">
+  <title>PongClip — open scissors cutting a two-frame strip</title>
+  <defs>
+    <mask id="windows">
+      <path fill="white" d="M0 0h80v80H0z"/>
+      <g fill="black" transform="skewX(-7)">
+        <rect x="32.2" y="24" width="14" height="14" rx="2.6"/>
+        <rect x="61.4" y="28" width="14" height="14" rx="2.6"/>
+        <g stroke="black" stroke-width="2.1" stroke-linecap="round">
+          <path d="M34.4 21h4m3 0h3M63.7 25h3.6m3.5 0h3M63.3 45h4m3 0h3"/>
+        </g>
+      </g>
+    </mask>
+    <mask id="pivot"><path fill="white" d="M0 0h80v80H0z"/><circle cx="25.1" cy="39.5" r="1.8"/></mask>
+  </defs>
+  <g fill="#0878F9" mask="url(#windows)">
+    <path d="M29 17.5h23.1q1.4 0 .6 1.2L37.2 41.8q-1.1 1.5-3.1 1.5h-9.5q-3.1 0-2.6-3l2.4-18.9q.5-3.9 4.6-3.9Z"/>
+    <path d="M58.8 21.6h17q2.9 0 2.5 3l-2.5 19.5q-.5 4.1-4.6 4.1H43.1q-1.4 0-.6-1.3l13.8-23.6q.9-1.7 2.5-1.7Z"/>
+  </g>
+  <g fill="#3D3D3D" mask="url(#pivot)">
+    <!-- Separate curved blades cross at a single hinge. -->
+    <path d="m12.4 41.7 10.8-5.3 27.3-15.2q1.1-.6.8.6c-1.1 4.4-3.7 7.5-8.1 10.1L26.3 42l-11.9 5.9Z"/>
+    <path d="m14.5 29.5 11.4 7.3 25.4 6.1q1.3.3.6 1.1c-2.5 2.6-6 3.3-10 2.5l-18-4.1-12.2-7.8Z"/>
+    <circle cx="25.1" cy="39.5" r="4.2"/>
+    <g fill="none" stroke="#3D3D3D" stroke-width="4.6">
+      <ellipse cx="12" cy="26.4" rx="9.1" ry="7.6" transform="rotate(12 12 26.4)"/>
+      <ellipse cx="11.7" cy="50.3" rx="9.1" ry="7.6" transform="rotate(-15 11.7 50.3)"/>
     </g>
   </g>
 </svg>
