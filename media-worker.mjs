@@ -1,4 +1,4 @@
-import {DecoderLifecycle} from './decoder-lifecycle.mjs';
+import {DecoderLifecycle} from './decoder-lifecycle.mjs?v=background1';
 import {scanWithCache} from './scan-cache.mjs';
 import {openBallDetector} from './ball-inference.mjs';
 import {WIDTH,HEIGHT,AREA,RallyTracker,collectCandidates,replayCandidates,changedFraction,putFrame,fromCourt} from './vision.mjs?v=3';
