@@ -85,6 +85,7 @@ $('preset').onchange=()=>{invalidate();showPreset();};showPreset();
 function setBusy(value,redraw=true){
   $('localProcessing').classList.toggle('is-processing',value);
   for(const id of ['preset','areaMode','test','method','speed','scan','mode','before','after','add','replace','sample']) $(id).disabled=value;
+  $('skipHandoffs').disabled=value||$('method').value!=='vision';
   $('rows').inert=value && activeRequest?.job!=='analyze';$('gapRows').inert=value;$('cancel').hidden=!value;$('progress').hidden=!value;$('progress').value=0;if(redraw)draw();
 }
 function draw(){
@@ -125,12 +126,12 @@ function updateVisibility(){
 document.addEventListener('visibilitychange',updateVisibility);
 window.addEventListener('pageshow',updateVisibility);
 
-function applyTrack(scan,mode,padding,message){
+function applyTrack(scan,mode,padding,message,skipHandoffs){
   testTrack=null;duration=scan.duration;
   ballPoints=scan.tracks[mode];
   const table=$('areaMode').value==='auto'?detectedArea?.table:null;
   ranges=pointRanges(ballPoints,duration,padding,table,scan.motion,player.videoWidth/player.videoHeight || 16/9,{
-    skipHandoffs:$('skipHandoffs').checked
+    skipHandoffs
   });reviewed=true;
   if(ranges.reduce((n,r)=>n+r.end-r.start,0)<duration*.25){
     $('gapPanel').open=true;message+=' Less than a quarter was kept. Preview skipped footage for missed points.';
@@ -141,23 +142,25 @@ function applyTrack(scan,mode,padding,message){
 function run(job){
   if(!file||worker||suspendedRequest)return;
   if(job!=='test')invalidate();
-  if(job!=='analyze'){reel.leave();previewEnd=null;player.pause();}status(job==='locate'?'Looking for the table nearest the center…':job==='test'?'Checking ball sightings at the playhead…':job==='analyze'?($('method').value==='vision'?'Following moving ball candidates inside the selected area…':'Listening for paddle and ball impacts…'):'Exporting with the selected quality…');
+  reel.leave();previewEnd=null;player.pause();
+  if(job==='analyze')livePreview=null;status(job==='locate'?'Looking for the table nearest the center…':job==='test'?'Checking ball sightings at the playhead…':job==='analyze'?($('method').value==='vision'?'Following moving ball candidates inside the selected area…':'Listening for paddle and ball impacts…'):'Exporting with the selected quality…');
   const mode=$('mode').value, speed=$('speed').value;
+  const skipHandoffs=$('skipHandoffs').checked;
   const padding={before:Number($('before').value),after:Number($('after').value)};
   const table=$('areaMode').value==='auto'?detectedArea?.table:null;
   const key=JSON.stringify([court,table,speed]);
   if(job==='analyze' && $('method').value==='vision' && cachedScan?.key===key){
-    applyTrack(cachedScan,mode,padding,'Updated from the previous ball scan.');
+    applyTrack(cachedScan,mode,padding,'Cuts recalculated with your current settings using the previous ball scan.',skipHandoffs);
     return;
   }
-  startWorker({job,file,court,table,playhead:player.currentTime,method:$('method').value,mode,speed,padding,preset:$('preset').value,ranges:merged()},key);
+  startWorker({job,file,court,table,playhead:player.currentTime,method:$('method').value,mode,speed,skipHandoffs,padding,preset:$('preset').value,ranges:merged()},key);
 }
 function startWorker(request,key=JSON.stringify([request.court,request.table,request.speed]),retried=false){
-  const {job,mode,padding}=request;
+  const {job,mode,padding,skipHandoffs}=request;
   const started=performance.now();
   activeRequest=request;
   wasHidden=document.visibilityState!=='visible';
-  try{worker=new Worker(new URL('./media-worker.mjs?v=background1', import.meta.url),{type:'module'});}catch(e){stop();status(e.message);return;}
+  try{worker=new Worker(new URL('./media-worker.mjs?v=settings1', import.meta.url),{type:'module'});}catch(e){stop();status(e.message);return;}
   setBusy(true);
   const currentWorker=worker;
   function recover() {
@@ -200,7 +203,7 @@ function startWorker(request,key=JSON.stringify([request.court,request.table,req
     if(data.type==='cuts' && data.tracks){
       cachedScan={key,tracks:data.tracks,motion:data.motion||[],duration:data.duration};
       const elapsed=((performance.now()-started)/1000).toFixed(1);
-      applyTrack(cachedScan,mode,padding,data.restored?'Previous ball scan restored from this device in '+elapsed+' s.':'Ball scan finished in '+elapsed+' s.');
+      applyTrack(cachedScan,mode,padding,data.restored?'Previous ball scan restored from this device in '+elapsed+' s.':'Ball scan finished in '+elapsed+' s.',skipHandoffs);
       return;
     }
     if(data.type==='cuts'){reviewed=true;duration=data.duration;ranges=data.ranges;ballPoints=data.points||[];draw();paintBall();

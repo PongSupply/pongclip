@@ -6,7 +6,7 @@ import {Input, BlobSource, ALL_FORMATS, AudioSampleSink, AudioSampleSource, Vide
 import {ImpactEnvelope, detect} from './detector.mjs?v=security1';
 import {sampleTimes,thumbnailSize,tabletopCandidate,stableTable} from './table.mjs';
 import {copyOriginal,blobOutput} from './export.mjs';
-import {pointRanges} from './point-phases.mjs?v=2';
+import {pointRanges} from './point-phases.mjs?v=3';
 import {playerMasks,playerActivity} from './player-motion.mjs';
 const lifecycle=new DecoderLifecycle(message=>postMessage({type:'notice',message}));
 let lastReport=0;
@@ -53,7 +53,7 @@ async function locateTable(video,origin,duration){
   }
   return {table:stableTable(samples),width:w,height:h};
 }
-async function trackBall(video,origin,duration,{court,table,speed,job,playhead,mode,padding}){
+async function trackBall(video,origin,duration,{court,table,speed,job,playhead,mode,padding,skipHandoffs=false}){
   if(!await video.canDecode())throw Error('This browser cannot decode the video for tracking. Use the CLI or try another browser.');
   const w=await video.getDisplayWidth(),h=await video.getDisplayHeight();
   const crop={left:Math.round(court.x*w),top:Math.round(court.y*h),width:Math.max(1,Math.round(court.w*w)),height:Math.max(1,Math.round(court.h*h))};
@@ -104,7 +104,7 @@ async function trackBall(video,origin,duration,{court,table,speed,job,playhead,m
     lastPreview=performance.now();
     postMessage({
       type:'preview',scannedTo,
-      ranges:pointRanges(points,scannedTo,padding,table,motion,w/h)
+      ranges:pointRanges(points,scannedTo,padding,table,motion,w/h,{skipHandoffs})
     });
   }
   async function scan(start,end,interval,target,report,measureMotion=false){
