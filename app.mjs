@@ -1,5 +1,5 @@
 import {createReelPlayer} from './reel-player.mjs';
-import {pointRanges} from './point-phases.mjs?v=2';
+import {pointRanges} from './point-phases.mjs?v=3';
 import {flightArea,fullCourt} from './vision.mjs';
 const $=id=>document.getElementById(id), player=$('video'), picker=$('picker');
 let file, duration=0, ranges=[], worker, previewEnd=null, objectURL, resultURL, loadId=0;
@@ -131,7 +131,9 @@ function applyTrack(scan,mode,padding,message){
   testTrack=null;duration=scan.duration;
   ballPoints=scan.tracks[mode];
   const table=$('areaMode').value==='auto'?detectedArea?.table:null;
-  ranges=pointRanges(ballPoints,duration,padding,table,scan.motion,player.videoWidth/player.videoHeight || 16/9);reviewed=true;
+  ranges=pointRanges(ballPoints,duration,padding,table,scan.motion,player.videoWidth/player.videoHeight || 16/9,{
+    skipHandoffs:$('skipHandoffs').checked
+  });reviewed=true;
   if(ranges.reduce((n,r)=>n+r.end-r.start,0)<duration*.25){
     $('gapPanel').open=true;message+=' Less than a quarter was kept. Preview skipped footage for missed points.';
   }
@@ -264,4 +266,4 @@ $('areaMode').onchange=()=>{
   status('Choose Find rallies to apply the tracking area, or test three seconds first.');
 };
 $('test').onclick=()=>run('test');
-$('method').onchange=()=>{$('speedControl').hidden=$('method').value!=='vision';showArea();testTrack=null;paintBall();status('Select Find rallies to apply the new detection method.');};
+$('method').onchange=()=>{$('skipHandoffs').disabled=$('method').value!=='vision';$('speedControl').hidden=$('method').value!=='vision';showArea();testTrack=null;paintBall();status('Select Find rallies to apply the new detection method.');};

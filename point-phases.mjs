@@ -57,7 +57,41 @@ function outgoingEnd(points,pos,last,table,height){
   return {t:lowest?.t??finish,bounce:false};
 }
 
-function pointInShot(points, duration, table, padding, shotStart, shotEnd, cues, ends) {
+// A complete pass between the players that comes to rest at the receiving
+// end is stronger evidence than a short or slow flight alone.
+function looksLikeHandoff(flights, points, nextPoint, table, ends, serveCue, nextFlight) {
+  if (!table || !ends || serveCue) return false;
+  const first = flights[0].a, last = flights.at(-1).b;
+  const sender = cueSide(first, ends), receiver = cueSide(last, ends);
+  if (sender < 0 || receiver !== 1-sender || last.t-first.t < .32 ||
+      last.t-first.t > 1.15 || nextFlight-last.t < 2.2) return false;
+  const start = ends[sender], end = ends[receiver];
+  const dx = end.x-start.x, dy = end.y-start.y;
+  const axis = dx*dx+dy*dy;
+  let descending = false, previous = first;
+  for (const {a,b} of flights) {
+    // Leave fragmented tracks, return strokes and possible table bounces alone.
+    if (a.t-previous.t > .14 || ((b.x-a.x)*dx+(b.y-a.y)*dy)/axis < -.025)
+      return false;
+    const vertical = b.y-a.y;
+    if (descending && vertical < -.012*table.h) return false;
+    if (vertical > .024*table.h) descending = true;
+    previous = b;
+  }
+  if (!descending) return false;
+  const radius = .09*Math.min(table.w,table.h);
+  const [back] = courtSection(table,last.x);
+  if (last.y >= back-.03*table.h) return false;
+  for (let i=nextPoint;i<points.length && points[i].t-last.t<=.60;i++) {
+    const p=points[i];
+    if (Math.hypot(p.x-last.x,p.y-last.y)>radius || cueSide(p,ends)!==receiver)
+      return false;
+    if (p.t-last.t>=.22) return true;
+  }
+  return false;
+}
+
+function pointInShot(points, duration, table, padding, shotStart, shotEnd, cues, ends, skipHandoffs) {
   const segments = flightSegments(points,table);
   const groups = [];
   const width = table?.w || .70, height = Math.max(table?.h || .35,.15);
@@ -70,7 +104,8 @@ function pointInShot(points, duration, table, padding, shotStart, shotEnd, cues,
   }
   const ranges = [];
   let cursor = 0, cueIndex=0;
-  for (const flights of groups) {
+  for (let groupIndex=0;groupIndex<groups.length;groupIndex++) {
+    const flights=groups[groupIndex];
     const first = flights[0].a, last = flights.at(-1).b;
     let xmin=first.x, xmax=first.x, ymin=first.y, ymax=first.y, travelX=0, travelY=0;
     for (const {a,b,dx,dy} of flights) {
@@ -103,6 +138,8 @@ function pointInShot(points, duration, table, padding, shotStart, shotEnd, cues,
     if(serveCue && serveCue.t<serve)
       serve=Math.max(shotStart,serveCue.t);
     while (pos<points.length && points[pos].t<=last.t) pos++;
+    if (skipHandoffs && looksLikeHandoff(flights,points,pos,table,ends,serveCue,
+      groups[groupIndex+1]?.[0].a.t ?? Infinity)) continue;
     const outgoing=outgoingEnd(points,pos,last,table,height);
     finish=outgoing.t;
     // If the ball disappears near the receiver, keep a promptly observed
@@ -147,7 +184,7 @@ function playAfterCameraCut(points,motion,cut,nextStart,table){
   return count>=2 && nextStart-last<=.35;
 }
 
-export function pointRanges(points,duration,padding={before:1,after:.65},table=null,motion=[],aspect=16/9) {
+export function pointRanges(points,duration,padding={before:1,after:.65},table=null,motion=[],aspect=16/9,{skipHandoffs=false}={}) {
   const cuts=motion.filter(sample=>sample.change>.78 && sample.t>0 && sample.t<duration).map(sample=>sample.t);
   const ranges=[];
   const ends=playerEnds(table,aspect);
@@ -159,7 +196,7 @@ export function pointRanges(points,duration,padding={before:1,after:.65},table=n
     while(motionIndex<motion.length && motion[motionIndex].t<end)motionIndex++;
     const shotMotion=motion.slice(firstMotion,motionIndex),shotPoints=points.slice(first,index);
     const cues=ends?strokeCues(shotMotion):[];
-    const shotRanges=pointInShot(shotPoints,duration,table,padding,start,end,cues,ends);
+    const shotRanges=pointInShot(shotPoints,duration,table,padding,start,end,cues,ends,skipHandoffs);
     const opening=shotRanges[0];
     if(opening && ranges.at(-1)?.end===start && playAfterCameraCut(shotPoints,shotMotion,start,opening.start,table))
       opening.start=start;
