@@ -17,3 +17,5 @@ button,select,input{font:inherit}button,a,select{touch-action:manipulation}butto
 
 .footer-credit p{margin:.25rem 0 0;font-size:.8rem}
 .credit-heart{width:1em;height:1em;vertical-align:-.13em}
+
+.site-version{margin:1rem 0 0;text-align:center;font-size:.75rem;color:var(--muted)}
