@@ -7,7 +7,7 @@ const reel=createReelPlayer(player,$('playReel'),$('fullVideo'),$('playbackNote'
 let cachedScan=null, reviewed=false;
 let livePreview=null;
 const displayedRanges=()=>livePreview?.ranges||ranges;
-let activeRequest=null, suspendedRequest=null;
+let activeRequest=null, suspendedRequest=null, wasHidden=false;
 let detectedArea=null, testTrack=null;
 let court={...fullCourt}, ballPoints=[];
 function status(message){
@@ -114,15 +114,13 @@ function draw(){
 function stop(redraw=true){worker?.terminate();worker=null;activeRequest=null;suspendedRequest=null;livePreview=null;setBusy(false,redraw);}
 function updateVisibility(){
   const visible=document.visibilityState==='visible';
-  if(!visible && activeRequest && !(activeRequest.job==='analyze' && activeRequest.method==='vision')){
-    suspendedRequest=activeRequest;
-    worker?.terminate();worker=null;
-    status('Paused while PongClip is in the background. Return to continue.');
-  }else if(visible && suspendedRequest){
-    const request=suspendedRequest;suspendedRequest=null;
-    startWorker(request);
-    status(request.job==='export'?'Restarting export after returning to PongClip…':'Resuming processing…');
-  }else worker?.postMessage({type:'visibility',visible});
+  if (!visible && worker) wasHidden=true;
+  if (visible && suspendedRequest) {
+    const request=suspendedRequest;
+    suspendedRequest=null;
+    startWorker(request,undefined,true);
+    status('Restarting after the browser interrupted processing…');
+  } else worker?.postMessage({type:'visibility',visible});
 }
 document.addEventListener('visibilitychange',updateVisibility);
 window.addEventListener('pageshow',updateVisibility);
@@ -141,7 +139,7 @@ function applyTrack(scan,mode,padding,message){
   status(message+(ranges.length?' Review the suggested cuts before exporting.':' No rallies found. Open Detailed view to adjust detection.'));
 }
 function run(job){
-  if(!file||worker)return;
+  if(!file||worker||suspendedRequest)return;
   if(job!=='test')invalidate();
   if(job!=='analyze'){reel.leave();previewEnd=null;player.pause();}status(job==='locate'?'Looking for the table nearest the center…':job==='test'?'Checking ball sightings at the playhead…':job==='analyze'?($('method').value==='vision'?'Following moving ball candidates inside the selected area…':'Listening for paddle and ball impacts…'):'Exporting with the selected quality…');
   const mode=$('mode').value, speed=$('speed').value;
@@ -154,14 +152,30 @@ function run(job){
   }
   startWorker({job,file,court,table,playhead:player.currentTime,method:$('method').value,mode,speed,padding,preset:$('preset').value,ranges:merged()},key);
 }
-function startWorker(request,key=JSON.stringify([request.court,request.table,request.speed])){
+function startWorker(request,key=JSON.stringify([request.court,request.table,request.speed]),retried=false){
   const {job,mode,padding}=request;
   const started=performance.now();
   activeRequest=request;
-  try{worker=new Worker(new URL('./media-worker.mjs?v=security2', import.meta.url),{type:'module'});}catch(e){stop();status(e.message);return;}
+  wasHidden=document.visibilityState!=='visible';
+  try{worker=new Worker(new URL('./media-worker.mjs?v=background1', import.meta.url),{type:'module'});}catch(e){stop();status(e.message);return;}
   setBusy(true);
   const currentWorker=worker;
-  worker.onerror=e=>{if(worker!==currentWorker)return;stop();status('Processing failed. '+(e.message||'Try desktop Chrome or use the CLI.'));};
+  function recover() {
+    const hidden=document.visibilityState!=='visible';
+    if (retried || !(wasHidden || hidden) || !['analyze','export'].includes(job)) return false;
+    currentWorker.terminate();
+    worker=null;
+    livePreview=null;
+    if (hidden) {
+      suspendedRequest=request;
+      status('The browser interrupted processing. Return to PongClip to restart.');
+    } else {
+      startWorker(request,key,true);
+      status('Restarting after the browser interrupted processing…');
+    }
+    return true;
+  }
+  worker.onerror=e=>{if(worker!==currentWorker||recover())return;stop();status('Processing failed. '+(e.message||'Try desktop Chrome or use the CLI.'));};
   worker.onmessage=({data})=>{
     if(worker!==currentWorker)return;
     if(data.type==='preview'){
@@ -170,6 +184,7 @@ function startWorker(request,key=JSON.stringify([request.court,request.table,req
     }
     if(data.type==='notice'){status(data.message);return;}
     if(data.type==='progress'){$('progress').value=data.fraction;return;}
+    if(data.type==='error' && recover())return;
     stop(data.type!=='cuts');
     if(data.type==='error'){if(job==='locate'){showArea();status('Using the full frame. Choose Find rallies to continue.');}else status(data.message);return;}
     if(data.type==='area'){
